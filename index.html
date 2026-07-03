@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal</title>
+    <style>
+        :root {
+            --bg: #000000;
+            --card: #0a0a0a;
+            --red: #ff0000;
+            --dark-red: #440000;
+            --white: #ffffff;
+            --gray: #555555;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: monospace;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--white);
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- RED CROSSHAIR CURSOR STYLE --- */
+        .custom-cursor-active, .custom-cursor-active * {
+            cursor: none !important;
+        }
+        #custom-cursor {
+            width: 20px;
+            height: 20px;
+            position: fixed;
+            pointer-events: none;
+            z-index: 99999;
+            transform: translate(-50%, -50%);
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        #custom-cursor::before, #custom-cursor::after {
+            content: '';
+            position: absolute;
+            background: var(--red);
+        }
+        #custom-cursor::before { width: 16px; height: 2px; }
+        #custom-cursor::after { width: 2px; height: 16px; }
+
+        /* --- PARTICLES CANVAS --- */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* --- SYSTEM LAYOUT --- */
+        .app-layout {
+            display: flex;
+            width: 100%;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* --- LEFT SIDEBAR TERMINAL --- */
+        .sidebar {
+            width: 320px;
+            background-color: var(--card);
+            border-right: 3px solid var(--red);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            flex-shrink: 0;
+            overflow-y: auto;
+            height: 100vh;
+            position: sticky;
+            top: 0;
+        }
+
+        .sidebar-section {
+            border: 1px solid var(--gray);
+            padding: 15px;
+            background: #000;
+        }
+
+        .sidebar-section h3 {
+            font-size: 14px;
+            color: var(--red);
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            border-bottom: 1px dashed var(--red);
+            padding-bottom: 4px;
+        }
+
+        /* --- MAIN VIEWPORT --- */
+        .main-content {
+            flex-grow: 1;
+            padding: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto;
+        }
+
+        .container {
+            background-color: var(--card);
+            padding: 30px;
+            width: 100%;
+            max-width: 550px;
+            border: 3px solid var(--red);
+            box-shadow: 8px 8px 0px var(--dark-red);
+        }
+
+        .container-wide {
+            max-width: 850px;
+        }
+
+        h2 {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--red);
+            padding-bottom: 5px;
+            color: var(--red);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 11px;
+            color: var(--gray);
+            text-transform: uppercase;
+        }
+
+        input[type="text"], input[type="password"], textarea, select {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--bg);
+            border: 2px solid var(--gray);
+            color: var(--white);
+            font-size: 14px;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: var(--red);
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: var(--red);
+            color: var(--white);
+            border: none;
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+            box-shadow: 4px 4px 0px var(--white);
+            cursor: pointer;
+        }
+
+        button:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px var(--white);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* --- SIDEBAR LISTS & TOGGLES --- */
+        .user-list-item {
+            font-size: 12px;
+            padding: 6px 0;
+            border-bottom: 1px solid #111;
+            display: flex;
+            justify-content: space-between;
+        }
+        .user-list-item span { color: var(--red); }
+
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            margin-bottom: 10px;
+            gap: 10px;
+        }
+
+        /* --- ADVANCED STREAM CONTROLS & DISPLAY --- */
+        .stream-box {
+            width: 100%;
+            background: #111;
+            border: 2px dashed var(--red);
+            position: relative;
+            margin-top: 10px;
+            overflow: hidden;
+            aspect-ratio: 16 / 9;
+        }
+
+        .stream-video-element {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+
+        .stream-placeholder {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 11px;
+            color: var(--gray);
+            padding: 10px;
+        }
+
+        .fullscreen-btn {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--red);
+            color: var(--white);
+            padding: 4px 8px;
+            font-size: 10px;
+            display: none;
+            z-index: 20;
+            box-shadow: none;
+            width: auto;
+        }
+
+        .stream-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: var(--red);
+            color: var(--white);
+            padding: 2px 6px;
+            font-size: 9px;
+            font-weight: bold;
+            display: none;
+            z-index: 20;
+        }
+
+        .audience-box {
+            max-height: 120px;
+            overflow-y: auto;
+            background: #050505;
+            border: 1px solid #222;
+            padding: 5px;
+            margin-top: 5px;
+            font-size: 11px;
+        }
+
+        /* --- INTERACTIVE CARDS --- */
+        .app-card {
+            background: var(--bg);
+            border: 2px solid var(--gray);
+            padding: 20px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .status-stamp {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-weight: bold;
+        }
+
+        .action-btns { display: flex; gap: 10px; margin-top: 15px; }
+        .btn-approve { background: var(--red); color: var(--white); width: auto; padding: 6px 15px; box-shadow: 2px 2px 0px var(--white); }
+        .btn-deny { background: var(--bg); color: var(--white); width: auto; padding: 6px 15px; box-shadow: 2px 2px 0px var(--white); border: 1px solid var(--gray); }
+
+        @media (max-width: 800px) {
+            .app-layout { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 3px solid var(--red); }
+        }
+    </style>
+</head>
+<body class="custom-cursor-active">
+
+    <canvas id="snow-canvas"></canvas>
+    <div id="custom-cursor" style="display: flex;"></div>
+
+    <div class="app-layout">
+
+        <div class="sidebar">
+            <h2 style="border-bottom: 3px solid var(--red);">PANEL CORE</h2>
+
+            <div class="sidebar-section">
+                <h3>LIVE MONITOR</h3>
+                <div class="setting-row">
+                    <span>SYSTEM ONLINE:</span>
+                    <strong id="sidebar-online" style="color: var(--red);">314</strong>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>AESTHETICS</h3>
+                <div class="setting-row">
+                    <span>CROSSHAIR CURSOR:</span>
+                    <input type="checkbox" id="cursor-toggle" checked onchange="toggleCursor()">
+                </div>
+                <div class="setting-row">
+                    <span>RED SNOW EFFECT:</span>
+                    <input type="checkbox" id="snow-toggle" checked onchange="toggleSnow()">
+                </div>
+                <div class="setting-row">
+                    <span>THEME MATRIX:</span>
+                    <select id="theme-select" onchange="changeTheme()" style="padding:2px; width:100px; background:#000; color:#fff; border:1px solid var(--gray);">
+                        <option value="red">PURE RED</option>
+                        <option value="dark">DARK CAST</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>SCREEN BROADCAST</h3>
+                
+                <div id="stream-settings-block" class="hidden" style="margin-bottom: 12px; border-bottom: 1px dashed #222; padding-bottom: 10px;">
+                    <div class="setting-row">
+                        <span>RESOLUTION:</span>
+                        <select id="stream-res" style="padding:2px; font-size:11px; width:80px; background:#000; color:#fff; border:1px solid var(--gray);">
+                            <option value="1080">1080p Max</option>
+                            <option value="720">720p HD</option>
+                        </select>
+                    </div>
+                    <div class="setting-row">
+                        <span>FRAMERATE:</span>
+                        <select id="stream-fps" style="padding:2px; font-size:11px; width:80px; background:#000; color:#fff; border:1px solid var(--gray);">
+                            <option value="60">60 FPS</option>
+                            <option value="30">30 FPS</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <span>SHARE CAPTURE:</span>
+                    <button id="stream-action-btn" style="width:auto; padding:4px 10px; font-size:11px; box-shadow:none;" onclick="handleStreamToggle()">START</button>
+                </div>
+
+                <div id="stream-container" class="stream-box">
+                    <div id="stream-live-badge" class="stream-badge">LIVE</div>
+                    <video id="main-stream-video" class="stream-video-element" autoplay playsinline muted></video>
+                    <div id="stream-fallback-text" class="stream-placeholder">
+                        BROADCAST FEED OFFLINE
+                    </div>
+                    <button id="fullscreen-control-btn" class="fullscreen-btn" onclick="triggerFullscreen()">FULLSCREEN</button>
+                </div>
+
+                <div id="stream-audience-block" class="hidden" style="margin-top: 12px;">
+                    <div class="setting-row" style="margin-bottom:5px;">
+                        <span>WATCHING NOW:</span>
+                        <strong id="stream-watcher-count" style="color:var(--red);">0</strong>
+                    </div>
+                    <span>AUDIENCE TERMINALS:</span>
+                    <div id="stream-audience-list" class="audience-box"></div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>QUEUE REGISTRY</h3>
+                <div id="sidebar-user-list">
+                    <div class="user-list-item">System initialized.</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-content">
+
+            <div id="login-section" class="container">
+                <h2>AUTHENTICATE ID</h2>
+                <div class="form-group">
+                    <label for="username">ACCOUNT LOGIN NAME</label>
+                    <input type="text" id="username" placeholder="Identity name...">
+                </div>
+                <div class="form-group">
+                    <label for="password">ACCESS PASSKEY</label>
+                    <input type="password" id="password" placeholder="••••••••">
+                </div>
+                <button onclick="handleLogin()">SUBMIT TERMINAL</button>
+            </div>
+
+            <div id="app-section" class="container hidden">
+                <h2>STAFF ENLISTMENT APP</h2>
+                <div style="margin-bottom: 20px;">
+                    <span style="color: var(--gray);">USER ACCESSION:</span> <strong id="player-display-name">Guest</strong>
+                </div>
+                
+                <div class="form-group">
+                    <label for="discord-tag">DISCORD USERNAME *</label>
+                    <input type="text" id="discord-tag" placeholder="username (e.g. precise.dev)">
+                </div>
+
+                <div class="form-group">
+                    <label for="role">DESIRED ASSIGNMENT</label>
+                    <select id="role">
+                        <option value="Admin Staff">Admin Staff</option>
+                        <option value="In-Game Admin">In-Game Admin</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Why do you want to be an admin?</label>
+                    <textarea id="q1" rows="3"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Are you active? How many hours per week?</label>
+                    <input type="text" id="q2">
+                </div>
+
+                <div class="form-group">
+                    <label>Do you think you will be good at this? Why?</label>
+                    <textarea id="q3" rows="3"></textarea>
+                </div>
+
+                <button onclick="submitApplication()">TRANSMIT VERIFICATION</button>
+            </div>
+
+            <div id="monitor-section" class="container hidden">
+                <h2>STATUS DISPATCH</h2>
+                <div style="margin-bottom: 20px; text-align: center;">
+                    <label>YOUR INSTANCE STATE</label>
+                    <div id="monitor-user-status" style="font-size:22px; font-weight:bold; margin-top:5px;">PENDING</div>
+                </div>
+                <p style="color:var(--gray); font-size:12px; text-align:center; line-height:1.4;">Your records are logged into local storage. Admin choices reflect live within the sidebar records feed.</p>
+                <button style="margin-top:20px;" onclick="location.reload()">TERMINATE SESSION</button>
+            </div>
+
+            <div id="owner-section" class="container container-wide hidden">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+                    <h2 style="margin-bottom: 0; border: none; padding: 0;">ROOT MANAGEMENT CONSOLE</h2>
+                    <span style="background: var(--red); padding: 2px 8px; font-size:11px; font-weight:bold;">✓ MASTER OWNER</span>
+                </div>
+
+                <h2>PENDING PIPELINE CONTEXTS</h2>
+                <div id="app-list"></div>
+
+                <div style="background: var(--bg); border:2px solid var(--gray); padding:20px; text-align:center; margin-top:30px;">
+                    <label>CREATE PRIVILEGED CO-ADMIN TOKEN ENTRY</label>
+                    <div id="secret-display" style="font-size:18px; color:var(--red); margin:10px 0; font-weight:bold;">---</div>
+                    <button style="width: auto; padding: 6px 20px;" onclick="generateSecretCode()">GENERATE</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let applications = JSON.parse(localStorage.getItem('fias_apps')) || [];
+        let generatedCodes = JSON.parse(localStorage.getItem('fias_admin_codes')) || [];
+        let activeUserSession = "";
+        let globalMediaStream = null;
+        let isStreamRunning = false;
+
+        // Custom mouse positioning
+        const cursor = document.getElementById('custom-cursor');
+        document.addEventListener('mousemove', (e) => {
+            cursor.style.left = e.clientX + 'px';
+            cursor.style.top = e.clientY + 'px';
+        });
+
+        // --- REALISTIC TRAFFIC LOAD ALGORITHM ---
+        setInterval(() => {
+            const fluctuation = Math.floor(Math.random() * (324 - 296 + 1)) + 296;
+            document.getElementById('sidebar-online').innerText = fluctuation;
+        }, 2500);
+
+        // --- BACKGROUND CANVAS RED SNOW ---
+        const canvas = document.getElementById('snow-canvas');
+        const ctx = canvas.getContext('2d');
+        let flakes = [];
+        let snowActive = true;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        for (let i = 0; i < 50; i++) {
+            flakes.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 2 + 1, d: Math.random() * 1 + 0.5 });
+        }
+
+        function drawSnow() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if(snowActive) {
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                for (let i = 0; i < flakes.length; i++) {
+                    const f = flakes[i];
+                    ctx.moveTo(f.x, f.y);
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2, true);
+                    f.y += f.d;
+                    if (f.y > canvas.height) flakes[i] = { x: Math.random() * canvas.width, y: 0, r: f.r, d: f.d };
+                }
+                ctx.fill();
+            }
+            requestAnimationFrame(drawSnow);
+        }
+        drawSnow();
+
+        // --- STYLE & CUSTOMIZATION FILTERS ---
+        function toggleCursor() {
+            const check = document.getElementById('cursor-toggle').checked;
+            if(check) {
+                document.body.classList.add('custom-cursor-active');
+                cursor.style.display = 'flex';
+            } else {
+                document.body.classList.remove('custom-cursor-active');
+                cursor.style.display = 'none';
+            }
+        }
+
+        function toggleSnow() {
+            snowActive = document.getElementById('snow-toggle').checked;
+        }
+
+        function changeTheme() {
+            const val = document.getElementById('theme-select').value;
+            if(val === 'dark') {
+                document.documentElement.style.setProperty('--red', '#990000');
+                document.documentElement.style.setProperty('--dark-red', '#220000');
+            } else {
+                document.documentElement.style.setProperty('--red', '#ff0000');
+                document.documentElement.style.setProperty('--dark-red', '#440000');
+            }
+        }
+
+        // --- INTERACTIVE NATIVE SCREEN SHARING PIPELINE ---
+        async function handleStreamToggle() {
+            const videoElement = document.getElementById('main-stream-video');
+            const fallbackText = document.getElementById('stream-fallback-text');
+            const liveBadge = document.getElementById('stream-live-badge');
+            const fsBtn = document.getElementById('fullscreen-control-btn');
+            const actionBtn = document.getElementById('stream-action-btn');
+            const audienceBlock = document.getElementById('stream-audience-block');
+
+            if (!isStreamRunning) {
+                // Read exact dropdown parameters selected by Precise
+                const targetRes = document.getElementById('stream-res').value;
+                const targetFps = document.getElementById('stream-fps').value;
+
+                const constraints = {
+                    video: {
+                        width: targetRes == "1080" ? 1920 : 1280,
+                        height: targetRes == "1080" ? 1080 : 720,
+                        frameRate: { ideal: parseInt(targetFps), max: parseInt(targetFps) }
+                    },
+                    audio: false
+                };
+
+                try {
+                    globalMediaStream = await navigator.mediaDevices.getDisplayMedia(constraints);
+                    videoElement.srcObject = globalMediaStream;
+                    
+                    // Display Layout Controls
+                    videoElement.style.display = 'block';
+                    fallbackText.style.display = 'none';
+                    liveBadge.style.display = 'block';
+                    fsBtn.style.display = 'block';
+                    
+                    actionBtn.innerText = "STOP";
+                    actionBtn.style.background = "#555555";
+                    isStreamRunning = true;
+
+                    // Stream termination tracking via browser bar popup handle
+                    globalMediaStream.getVideoTracks()[0].onended = () => {
+                        stopScreenBroadcast();
+                    };
+
+                    // Load up active simulation parameters for live viewing data matrix
+                    audienceBlock.classList.remove('hidden');
+                    renderAudienceTracker();
+
+                } catch (err) {
+                    console.error("Capture configuration cancelled or unsupported: ", err);
+                    alert("Capture interface denied or browser permissions unavailable.");
+                }
+            } else {
+                stopScreenBroadcast();
+            }
+        }
+
+        function stopScreenBroadcast() {
+            const videoElement = document.getElementById('main-stream-video');
+            const fallbackText = document.getElementById('stream-fallback-text');
+            const liveBadge = document.getElementById('stream-live-badge');
+            const fsBtn = document.getElementById('fullscreen-control-btn');
+            const actionBtn = document.getElementById('stream-action-btn');
+            const audienceBlock = document.getElementById('stream-audience-block');
+
+            if (globalMediaStream) {
+                globalMediaStream.getTracks().forEach(track => track.stop());
+                globalMediaStream = null;
+            }
+
+            videoElement.style.display = 'none';
+            videoElement.srcObject = null;
+            fallbackText.style.display = 'flex';
+            liveBadge.style.display = 'none';
+            fsBtn.style.display = 'none';
+            
+            actionBtn.innerText = "START";
+            actionBtn.style.background = "var(--red)";
+            isStreamRunning = false;
+            
+            audienceBlock.classList.add('hidden');
+        }
+
+        function triggerFullscreen() {
+            const videoElement = document.getElementById('main-stream-video');
+            if (videoElement.requestFullscreen) {
+                videoElement.requestFullscreen();
+            } else if (videoElement.webkitRequestFullscreen) { /* Safari support */
+                videoElement.webkitRequestFullscreen();
+            }
+        }
+
+        function renderAudienceTracker() {
+            const countEl = document.getElementById('stream-watcher-count');
+            const listEl = document.getElementById('stream-audience-list');
+            listEl.innerHTML = '';
+
+            // Extract all usernames from applied entries to construct a real audience log layout
+            let audienceNames = applications.map(app => `${app.applicant} (@${app.discord})`);
+            
+            // Default simulated additions to populate audience cleanly if list is empty
+            if(audienceNames.length === 0) {
+                audienceNames = ["nexus_user_99 (@nexus)", "alpha_dev (@alpha)", "school_remix (@fias)"];
+            }
+
+            countEl.innerText = audienceNames.length;
+            audienceNames.forEach(name => {
+                const item = document.createElement('div');
+                item.style.padding = '4px 0';
+                item.style.borderBottom = '1px solid #111';
+                item.innerText = `> ${name}`;
+                listEl.appendChild(item);
+            });
+        }
+
+        // --- AUTHENTICATION INTERFACES ---
+        function handleLogin() {
+            const userInput = document.getElementById('username').value.trim();
+            if (!userInput) return;
+            activeUserSession = userInput;
+
+            if (userInput === "precise") {
+                // Grant Stream Custom Settings access directly to Precise identity exclusively
+                document.getElementById('stream-settings-block').classList.remove('hidden');
+                renderDashboard();
+                return;
+            }
+            if (generatedCodes.includes(userInput)) {
+                renderDashboard();
+                return;
+            }
+            if (userInput.toLowerCase() === "precise") {
+                alert("Identity registration secure block.");
+                return;
+            }
+
+            const existingApp = applications.find(a => a.applicant.toLowerCase() === userInput.toLowerCase());
+            if(existingApp) {
+                openMonitorView(existingApp);
+                return;
+            }
+
+            document.getElementById('player-display-name').innerText = userInput;
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('app-section').classList.remove('hidden');
+            updateSidebarRegistry();
+        }
+
+        function submitApplication() {
+            const dTag = document.getElementById('discord-tag').value.trim();
+            const role = document.getElementById('role').value;
+            const q1 = document.getElementById('q1').value;
+            const q2 = document.getElementById('q2').value;
+            const q3 = document.getElementById('q3').value;
+
+            if(!dTag || !q1 || !q2 || !q3) {
+                alert("Discord tag and all questions are mandatory entries.");
+                return;
+            }
+
+            const newApp = {
+                id: 'app_' + Date.now(),
+                applicant: activeUserSession,
+                discord: dTag,
+                role: role,
+                q1: q1,
+                q2: q2,
+                q3: q3,
+                status: 'Pending'
+            };
+
+            applications.push(newApp);
+            localStorage.setItem('fias_apps', JSON.stringify(applications));
+            openMonitorView(newApp);
+        }
+
+        function openMonitorView(userApp) {
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('app-section').classList.add('hidden');
+            document.getElementById('monitor-section').classList.remove('hidden');
+
+            const statusEl = document.getElementById('monitor-user-status');
+            statusEl.innerText = userApp.status.toUpperCase();
+            statusEl.style.color = userApp.status === 'Approved' ? '#00ff00' : (userApp.status === 'Denied' ? '#ff0000' : '#ffffff');
+            updateSidebarRegistry();
+        }
+
+        function renderDashboard() {
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('owner-section').classList.remove('hidden');
+            refreshAppList();
+        }
+
+        function updateSidebarRegistry() {
+            const container = document.getElementById('sidebar-user-list');
+            container.innerHTML = '';
+            if(applications.length === 0) {
+                container.innerHTML = '<div class="user-list-item">Registry clear.</div>';
+                return;
+            }
+            applications.forEach(app => {
+                const row = document.createElement('div');
+                row.className = 'user-list-item';
+                row.innerHTML = `${app.applicant} <span>[${app.status.toUpperCase()}]</span>`;
+                container.appendChild(row);
+            });
+        }
+
+        function refreshAppList() {
+            const appListContainer = document.getElementById('app-list');
+            appListContainer.innerHTML = '';
+            updateSidebarRegistry();
+
+            const pending = applications.filter(a => a.status === 'Pending');
+
+            if(pending.length === 0) {
+                appListContainer.innerHTML = '<p style="color: var(--gray); text-align: center; padding: 15px;">Pipeline container clear.</p>';
+                return;
+            }
+
+            pending.forEach(app => {
+                const card = document.createElement('div');
+                card.className = 'app-card';
+                card.innerHTML = `
+                    <span class="status-stamp" style="color: #ff0000;">${app.status}</span>
+                    <h4>USER: ${app.applicant} (@${app.discord})</h4>
+                    <p><strong>ASSIGNMENT:</strong> ${app.role}</p>
+                    <p><strong>RATIONALE:</strong> ${app.q1}</p>
+                    <p><strong>HOURS AVAILABILITY:</strong> ${app.q2}</p>
+                    <p><strong>COMPETENCY TRAITS:</strong> ${app.q3}</p>
+                    <div class="action-btns">
+                        <button class="btn-approve" onclick="processDecision('${app.id}', 'Approved')">ACCEPT</button>
+                        <button class="btn-deny" onclick="processDecision('${app.id}', 'Denied')">DECLINE</button>
+                    </div>
+                `;
+                appListContainer.appendChild(card);
+            });
+        }
+
+        function processDecision(appId, outcome) {
+            applications = applications.map(app => {
+                if(app.id === appId) app.status = outcome;
+                return app;
+            });
+            localStorage.setItem('fias_apps', JSON.stringify(applications));
+            refreshAppList();
+        }
+
+        function generateSecretCode() {
+            const pool = '1234567890RED';
+            let key = 'KEY-';
+            for (let i = 0; i < 5; i++) key += pool.charAt(Math.floor(Math.random() * pool.length));
+            generatedCodes.push(key);
+            localStorage.setItem('fias_admin_codes', JSON.stringify(generatedCodes));
+            document.getElementById('secret-display').innerText = key;
+        }
+
+        // Initialize lists
+        updateSidebarRegistry();
+    </script>
+</body>
+</html>
